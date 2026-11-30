@@ -1,7 +1,9 @@
-﻿import 'dart:io';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../../domain/entities/fotografia.dart';
 import '../../domain/usecases/actualizar_fotografia.dart';
 import '../../domain/usecases/consultar_fotografias.dart';
@@ -35,6 +37,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final TextEditingController _descripcionController = TextEditingController();
+  final TextEditingController _observacionesController =
+      TextEditingController();
 
   XFile? _fotoCapturada;
   double? _latitud;
@@ -46,6 +50,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _descripcionController.dispose();
+    _observacionesController.dispose();
     super.dispose();
   }
 
@@ -70,17 +75,31 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _capturarFotoYGeolocalizar() async {
+    if (!mounted) return;
+
+    // Cierra el teclado antes de abrir la cámara / pedir permisos,
+    // para evitar conflictos con el foco de los TextField.
+    FocusScope.of(context).unfocus();
+
     setState(() {
       _cargandoCaptura = true;
     });
 
     try {
       final XFile? foto = await widget.cameraService.capturarFoto();
+      if (!mounted) return;
+
       if (foto == null) {
+        setState(() {
+          _cargandoCaptura = false;
+        });
         return;
       }
 
-      final Position posicion = await widget.locationService.obtenerUbicacionActual();
+      final Position posicion =
+          await widget.locationService.obtenerUbicacionActual();
+      if (!mounted) return;
+
       final String fechaFormateada = _formatearFechaHora(DateTime.now());
 
       setState(() {
@@ -88,23 +107,34 @@ class _HomePageState extends State<HomePage> {
         _latitud = posicion.latitude;
         _longitud = posicion.longitude;
         _fechaHora = fechaFormateada;
+        _cargandoCaptura = false;
       });
     } catch (e) {
-      _mostrarMensaje(e.toString().replaceFirst('Exception: ', ''), esError: true);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _cargandoCaptura = false;
-        });
-      }
+      if (!mounted) return;
+      _mostrarMensaje(
+        e.toString().replaceFirst('Exception: ', ''),
+        esError: true,
+      );
+      setState(() {
+        _cargandoCaptura = false;
+      });
     }
   }
 
   Future<void> _guardarEvidencia() async {
-    if (_fotoCapturada == null || _latitud == null || _longitud == null || _fechaHora == null) {
-      _mostrarMensaje('Primero captura una fotografía para obtener GPS y fecha/hora.', esError: true);
+    if (_fotoCapturada == null ||
+        _latitud == null ||
+        _longitud == null ||
+        _fechaHora == null) {
+      _mostrarMensaje(
+        'Primero captura una fotografía para obtener GPS y fecha/hora.',
+        esError: true,
+      );
       return;
     }
+
+    if (!mounted) return;
+    FocusScope.of(context).unfocus();
 
     setState(() {
       _guardando = true;
@@ -117,32 +147,37 @@ class _HomePageState extends State<HomePage> {
         latitud: _latitud!,
         longitud: _longitud!,
         fechaHora: _fechaHora!,
+        observaciones: _observacionesController.text.trim(),
       );
 
       await widget.registrarFotografia(nuevaEvidencia);
+      if (!mounted) return;
 
       _descripcionController.clear();
+      _observacionesController.clear();
+
       setState(() {
         _fotoCapturada = null;
         _latitud = null;
         _longitud = null;
         _fechaHora = null;
+        _guardando = false;
       });
 
       _mostrarMensaje('Evidencia registrada correctamente en SQLite.');
     } catch (e) {
-      final String textoError = e is ArgumentError ? e.message.toString() : e.toString();
+      final String textoError =
+          e is ArgumentError ? e.message.toString() : e.toString();
+      if (!mounted) return;
       _mostrarMensaje(textoError, esError: true);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _guardando = false;
-        });
-      }
+      setState(() {
+        _guardando = false;
+      });
     }
   }
 
   void _abrirListado() {
+    FocusScope.of(context).unfocus();
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -181,10 +216,7 @@ class _HomePageState extends State<HomePage> {
               ),
               clipBehavior: Clip.antiAlias,
               child: _fotoCapturada != null
-                  ? Image.file(
-                      File(_fotoCapturada!.path),
-                      fit: BoxFit.cover,
-                    )
+                  ? Image.file(File(_fotoCapturada!.path), fit: BoxFit.cover)
                   : const Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -206,7 +238,11 @@ class _HomePageState extends State<HomePage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.photo_camera),
-              label: Text(_cargandoCaptura ? 'Obteniendo foto y GPS...' : 'Abrir cámara y obtener GPS'),
+              label: Text(
+                _cargandoCaptura
+                    ? 'Obteniendo foto y GPS...'
+                    : 'Abrir cámara y obtener GPS',
+              ),
             ),
             const SizedBox(height: 16),
             Card(
@@ -215,13 +251,27 @@ class _HomePageState extends State<HomePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Latitud: ${_latitud?.toStringAsFixed(6) ?? "No disponible"}'),
+                    Text(
+                      'Latitud: ${_latitud?.toStringAsFixed(6) ?? "No disponible"}',
+                    ),
                     const SizedBox(height: 4),
-                    Text('Longitud: ${_longitud?.toStringAsFixed(6) ?? "No disponible"}'),
+                    Text(
+                      'Longitud: ${_longitud?.toStringAsFixed(6) ?? "No disponible"}',
+                    ),
                     const SizedBox(height: 4),
                     Text('Fecha y hora: ${_fechaHora ?? "No disponible"}'),
                   ],
                 ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _observacionesController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Observaciones de la fotografia ',
+                hintText: 'Ej. En la pintura se ve mas verde',
+                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),

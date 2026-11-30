@@ -1,4 +1,4 @@
-﻿import '../../domain/entities/fotografia.dart';
+import '../../domain/entities/fotografia.dart';
 import '../../domain/repositories/fotografia_repository.dart';
 import '../datasources/almacenamiento_local.dart';
 import '../datasources/fotografia_database.dart';
@@ -39,11 +39,11 @@ class FotografiaRepositoryImpl implements FotografiaRepository {
   }
 
   @override
-  Future<int> actualizarDescripcion(int id, String nuevaDescripcion) async {
+  Future<int> actualizarDescripcion(int id, String nuevaDescripcion, String nuevasObservaciones) async {
     final db = await _databaseProvider.database;
     return db.update(
       'fotografias',
-      {'descripcion': nuevaDescripcion},
+      {'descripcion': nuevaDescripcion, 'observaciones': nuevasObservaciones},
       where: 'id = ?',
       whereArgs: [id],
     );

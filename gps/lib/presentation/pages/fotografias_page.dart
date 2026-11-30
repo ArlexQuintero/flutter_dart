@@ -1,5 +1,7 @@
-﻿import 'dart:io';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+
 import '../../domain/entities/fotografia.dart';
 import '../../domain/usecases/actualizar_fotografia.dart';
 import '../../domain/usecases/consultar_fotografias.dart';
@@ -42,6 +44,7 @@ class _FotografiasPageState extends State<FotografiasPage> {
   }
 
   Future<void> _cargarFotografias() async {
+    if (!mounted) return;
     setState(() {
       _cargando = true;
     });
@@ -65,46 +68,31 @@ class _FotografiasPageState extends State<FotografiasPage> {
   }
 
   Future<void> _editarDescripcion(Fotografia foto) async {
-    final TextEditingController controller = TextEditingController(text: foto.descripcion);
-
-    final String? nuevaDescripcion = await showDialog<String>(
+    // Los controllers viven dentro del diálogo (_DialogoEditarEvidencia),
+    // así se liberan cuando el diálogo ya se destruyó por completo.
+    final Map<String, String>? resultado =
+        await showDialog<Map<String, String>>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Actualizar descripción'),
-          content: TextField(
-            controller: controller,
-            maxLines: 3,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Nueva descripción',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, controller.text),
-              child: const Text('Guardar'),
-            ),
-          ],
-        );
-      },
+      builder: (_) => _DialogoEditarEvidencia(
+        descripcion: foto.descripcion,
+        observaciones: foto.observaciones,
+      ),
     );
 
-    controller.dispose();
-
-    if (nuevaDescripcion == null || foto.id == null) return;
+    if (!mounted) return;
+    if (resultado == null || foto.id == null) return;
 
     try {
-      await widget.actualizarFotografia(foto.id!, nuevaDescripcion);
-      _mostrarMensaje('Descripción actualizada.');
+      await widget.actualizarFotografia(
+        foto.id!,
+        resultado['descripcion']!,
+        resultado['observaciones']!,
+      );
+      _mostrarMensaje('Evidencia actualizada.');
       await _cargarFotografias();
     } catch (e) {
-      final String textoError = e is ArgumentError ? e.message.toString() : e.toString();
+      final String textoError =
+          e is ArgumentError ? e.message.toString() : e.toString();
       _mostrarMensaje(textoError, esError: true);
     }
   }
@@ -134,6 +122,7 @@ class _FotografiasPageState extends State<FotografiasPage> {
       },
     );
 
+    if (!mounted) return;
     if (confirmar != true) return;
 
     try {
@@ -180,7 +169,9 @@ class _FotografiasPageState extends State<FotografiasPage> {
                             width: double.infinity,
                             child: archivoImagen.existsSync()
                                 ? Image.file(archivoImagen, fit: BoxFit.cover)
-                                : const Center(child: Text('Archivo no encontrado')),
+                                : const Center(
+                                    child: Text('Archivo no encontrado'),
+                                  ),
                           ),
                           Padding(
                             padding: const EdgeInsets.all(12),
@@ -189,10 +180,15 @@ class _FotografiasPageState extends State<FotografiasPage> {
                               children: [
                                 Text(
                                   foto.descripcion,
-                                  style: Theme.of(context).textTheme.titleMedium,
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium,
                                 ),
                                 const SizedBox(height: 6),
-                                Text('Lat: ${foto.latitud.toStringAsFixed(6)} | Lng: ${foto.longitud.toStringAsFixed(6)}'),
+                                Text(foto.observaciones),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Lat: ${foto.latitud.toStringAsFixed(6)} | Lng: ${foto.longitud.toStringAsFixed(6)}',
+                                ),
                                 const SizedBox(height: 2),
                                 Text('Fecha y hora: ${foto.fechaHora}'),
                                 const SizedBox(height: 8),
@@ -206,8 +202,12 @@ class _FotografiasPageState extends State<FotografiasPage> {
                                     ),
                                     const SizedBox(width: 8),
                                     TextButton.icon(
-                                      onPressed: () => _confirmarEliminar(foto),
-                                      icon: const Icon(Icons.delete, color: Colors.red),
+                                      onPressed: () =>
+                                          _confirmarEliminar(foto),
+                                      icon: const Icon(
+                                        Icons.delete,
+                                        color: Colors.red,
+                                      ),
                                       label: const Text(
                                         'Eliminar',
                                         style: TextStyle(color: Colors.red),
@@ -223,6 +223,87 @@ class _FotografiasPageState extends State<FotografiasPage> {
                     );
                   },
                 ),
+    );
+  }
+}
+
+/// Diálogo de edición con sus propios controllers.
+/// Se liberan en dispose(), que Flutter llama cuando el diálogo
+/// terminó de cerrarse (incluida la animación).
+class _DialogoEditarEvidencia extends StatefulWidget {
+  final String descripcion;
+  final String observaciones;
+
+  const _DialogoEditarEvidencia({
+    required this.descripcion,
+    required this.observaciones,
+  });
+
+  @override
+  State<_DialogoEditarEvidencia> createState() =>
+      _DialogoEditarEvidenciaState();
+}
+
+class _DialogoEditarEvidenciaState extends State<_DialogoEditarEvidencia> {
+  late final TextEditingController _descController;
+  late final TextEditingController _obsController;
+
+  @override
+  void initState() {
+    super.initState();
+    _descController = TextEditingController(text: widget.descripcion);
+    _obsController = TextEditingController(text: widget.observaciones);
+  }
+
+  @override
+  void dispose() {
+    _descController.dispose();
+    _obsController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Actualizar evidencia'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _descController,
+              maxLines: 3,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Nueva descripción',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _obsController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Observaciones',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, {
+            'descripcion': _descController.text,
+            'observaciones': _obsController.text,
+          }),
+          child: const Text('Guardar'),
+        ),
+      ],
     );
   }
 }

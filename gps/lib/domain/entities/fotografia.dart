@@ -5,7 +5,7 @@ class Fotografia {
   final double latitud;
   final double longitud;
   final String fechaHora;
-
+  final String observaciones;
   const Fotografia({
     this.id,
     required this.rutaImagen,
@@ -13,6 +13,7 @@ class Fotografia {
     required this.latitud,
     required this.longitud,
     required this.fechaHora,
+    required this.observaciones,
   });
 
   Fotografia copyWith({
@@ -22,6 +23,7 @@ class Fotografia {
     double? latitud,
     double? longitud,
     String? fechaHora,
+    String? observaciones
   }) {
     return Fotografia(
       id: id ?? this.id,
@@ -30,6 +32,7 @@ class Fotografia {
       latitud: latitud ?? this.latitud,
       longitud: longitud ?? this.longitud,
       fechaHora: fechaHora ?? this.fechaHora,
+      observaciones: observaciones ?? this.observaciones, 
     );
   }
 
@@ -41,6 +44,7 @@ class Fotografia {
       'latitud': latitud,
       'longitud': longitud,
       'fecha_hora': fechaHora,
+      'observaciones': observaciones,
     };
   }
 
@@ -52,6 +56,7 @@ class Fotografia {
       latitud: (map['latitud'] as num).toDouble(),
       longitud: (map['longitud'] as num).toDouble(),
       fechaHora: map['fecha_hora'] as String,
+      observaciones: map['observaciones'] as String,
     );
   }
 }

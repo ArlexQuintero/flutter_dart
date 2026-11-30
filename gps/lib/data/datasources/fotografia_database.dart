@@ -17,7 +17,12 @@ class FotografiaDatabase {
     final String dbPath = await getDatabasesPath();
     final String rutaCompleta = path.join(dbPath, 'evidencias_gps.db');
 
-    return openDatabase(rutaCompleta, version: 1, onCreate: _onCreate);
+    return openDatabase(
+      rutaCompleta,
+      version: 1,
+      onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
+    );
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -28,8 +33,17 @@ class FotografiaDatabase {
         descripcion TEXT NOT NULL,
         latitud REAL NOT NULL,
         longitud REAL NOT NULL,
-        fecha_hora TEXT NOT NULL
+        fecha_hora TEXT NOT NULL,
+        observaciones TEXT NOT NULL DEFAULT ''
       )
     ''');
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute(
+        'ALTER TABLE fotografias ADD COLUMN observaciones TEXT NOT NULL DEFAULT ""',
+      );
+    }
   }
 }

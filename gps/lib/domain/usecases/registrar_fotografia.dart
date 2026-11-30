@@ -7,8 +7,8 @@ class RegistrarFotografia {
   RegistrarFotografia(this.repository);
 
   Future<int> call(Fotografia fotografia) async {
-    if (fotografia.descripcion.trim().isEmpty) {
-      throw ArgumentError('La descripción de la fotografía es obligatoria.');
+    if (fotografia.descripcion.trim().isEmpty && fotografia.observaciones.trim().isEmpty) {
+      throw ArgumentError('La descripción y observaciones de la fotografía es obligatoria.');
     }
     return repository.registrarFotografia(fotografia);
   }
